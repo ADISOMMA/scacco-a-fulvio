@@ -14,6 +14,14 @@ export function sblocca() {
   if (AC) { ctx ||= new AC(); if (ctx.state !== 'running') ctx.resume(); }
 }
 
+// Su iPhone la voce parte solo se la prima volta nasce da un tocco: una frase vuota la sblocca in silenzio.
+export function sbloccaVoce() {
+  if (!synth) return;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
+  synth.speak(u);
+}
+
 export function parla(testo, { inizio, fine }) {
   if (!synth) return false;
   synth.cancel();

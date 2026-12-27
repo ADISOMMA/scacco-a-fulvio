@@ -1,7 +1,7 @@
 import { Chess } from './vendor/chess.js';
 import { FRASI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js';
 import { pezzo, PICCIONE } from './disegni.js';
-import { sblocca, parla, zitto, gemito, toc } from './voce.js';
+import { sblocca, sbloccaVoce, parla, zitto, gemito, toc } from './voce.js';
 
 // Indirizzi: #a=CODICE è il link di Alessandro, #f=CODICE quello di Fulvio, #prova è l'assaggio contro il computer.
 const app = document.getElementById('app');
@@ -69,15 +69,15 @@ function daRete(s) {
 // ---------- Telecronaca ----------
 let spegni;
 function di(testo) {
+  // Il piccione c'è solo sullo schermo di Alessandro: Fulvio sente la voce e basta.
   const box = $('.telecronaca');
-  if (!box) return;
-  $('.fumetto', box).textContent = testo;
+  if (box) $('.fumetto', box).textContent = testo;
   clearTimeout(spegni);
-  const fine = () => box.classList.remove('parla');
+  const fine = () => box?.classList.remove('parla');
   if (muto) return fine();
-  box.classList.add('parla');
+  box?.classList.add('parla');
   spegni = setTimeout(fine, 900 + testo.length * 75);
-  parla(testo, { inizio: () => box.classList.add('parla'), fine });
+  parla(testo, { inizio: () => box?.classList.add('parla'), fine });
 }
 const seme = (t) => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Stessa battuta sui due telefoni, senza ripetizioni finché l'elenco non è finito.
@@ -233,7 +233,7 @@ function contorno() {
   for (const r of ['a', 'f']) {
     const el = $(`.chi[data-r=${r}]`), presi = storia.filter((m) => m.captured && m.color === coloreDi(r)).map((m) => m.captured).sort((x, y) => 'pnbrq'.indexOf(x) - 'pnbrq'.indexOf(y));
     const su = r === ruolo ? prova || inLinea : presente;
-    el.innerHTML = `<span class="pallino ${su ? 'su' : ''}"></span><span>${prova && r === 'a' ? 'Computer scarso' : NOMI[r]}${su ? '' : ' <small>(non collegato)</small>'}</span>${!finita() && G.turn() === coloreDi(r) ? `<span class="turno">${r === ruolo ? 'Tocca a te' : 'Sta pensando'}</span>` : ''}<span class="presi">${presi.map((t) => pezzo(t, coloreDi(r) === 'w' ? 'b' : 'w')).join('')}</span>`;
+    el.innerHTML = `<span class="pallino ${su ? 'su' : ''}"></span><span>${prova && r === 'a' ? 'Computer' : NOMI[r]}${su ? '' : ' <small>(non collegato)</small>'}</span>${!finita() && G.turn() === coloreDi(r) ? `<span class="turno">${r === ruolo ? 'Tocca a te' : 'Sta pensando'}</span>` : ''}<span class="presi">${presi.map((t) => pezzo(t, coloreDi(r) === 'w' ? 'b' : 'w')).join('')}</span>`;
   }
   $('.fine').hidden = !finita();
   if (finita()) $('.fine h2').textContent = esito();
@@ -246,7 +246,7 @@ function contorno() {
   const inv = $('.invito'); if (inv) inv.hidden = presente || S.m.length > 1;
   const tele = $('.tele'); if (tele) for (const b of tele.querySelectorAll('button')) b.disabled = !presente;
   const nota = $('.nota'); if (nota) nota.textContent = presente ? 'Parte subito sul suo telefono.' : 'Si attiva quando Fulvio è collegato.';
-  document.title = toccaAMe() ? 'Tocca a te! Scacco a Fulvio' : 'Scacco a Fulvio';
+  document.title = toccaAMe() ? 'Tocca a te! Scacchi' : 'Scacchi';
 }
 
 function finestra(html) {
@@ -263,14 +263,14 @@ const chiediPromozione = () => finestra(`<h2>In cosa lo trasformi?</h2><div clas
 const conferma = async (t, si) => await finestra(`<h2>${t}</h2><div class="scelte"><button value="si" class="forte">${si}</button><button value="">No, continuo</button></div>`) === 'si';
 
 async function condividi(b) {
-  const url = linkPer('f'), text = 'Fulvio, ti sfido a scacchi. Alza il volume!';
+  const url = linkPer('f'), text = 'Facciamo una partita a scacchi?';
   if (navigator.share) { try { await navigator.share({ text, url }); } catch { /* annullato */ } return; }
   try { await navigator.clipboard.writeText(url); b.textContent = 'Link copiato'; } catch { prompt('Copia il link per Fulvio:', url); }
 }
 
 function tavolo() {
   app.innerHTML = `<div class="gioco">
-    <div class="telecronaca">${PICCIONE}<p class="fumetto" aria-live="polite">Microfono acceso. Si comincia!</p></div>
+    ${ruolo === 'a' ? `<div class="telecronaca">${PICCIONE}<p class="fumetto" aria-live="polite"></p></div>` : ''}
     <div class="chi" data-r="${altro}"></div>
     <div class="scacchiera" role="group" aria-label="Scacchiera"></div>
     <div class="chi" data-r="${ruolo}"></div>
@@ -310,7 +310,7 @@ async function entra() {
   tavolo();
   disegna();
   // Una frase dentro il tocco: serve anche a sbloccare la voce su iPhone.
-  if (ruolo === 'f') di(S.m.length ? 'Fulvio è tornato! Pensavamo fossi scappato.' : frase('inizio'));
+  if (ruolo === 'f') sbloccaVoce();
   else di('Alessandro, la voce funziona. Adesso tocca a Fulvio.');
   if (prova) return;
   const { collega } = await import('./rete.js');
@@ -330,16 +330,18 @@ async function entra() {
 }
 
 // ---------- Ingresso ----------
+// Pagina iniziale e schermate di Fulvio restano neutre: nessun indizio sullo scherzo.
+const PEZZI = `<div class="insegna">${pezzo('n', 'w')}${pezzo('k', 'b')}</div>`;
 if (prova || codice) {
-  app.innerHTML = `<div class="porta">${PICCIONE}<h1>${ruolo === 'a' ? 'Scacco a Fulvio' : 'Fulvio, hai coraggio?'}</h1>
-    <p>${ruolo === 'a' ? 'Il tavolo è pronto. Questa pagina è la tua: tienila aperta o salvala per riprendere la partita.' : prova ? 'Fai finta di essere Fulvio, contro un computer che muove a caso.' : 'Alessandro ti aspetta alla scacchiera.'} Alza il volume.</p>
-    <div class="azioni"><button class="forte">${ruolo === 'a' ? 'Siediti al tavolo' : 'Accetto la sfida'}</button></div></div>`;
+  app.innerHTML = `<div class="porta">${ruolo === 'a' ? PICCIONE : PEZZI}<h1>${ruolo === 'a' ? 'Scacco a Fulvio' : 'Scacchi'}</h1>
+    <p>${ruolo === 'a' ? 'Il tavolo è pronto. Questa pagina è la tua: salvala per riprendere la partita e non girare questo link a Fulvio.' : prova ? 'Una partita contro il computer.' : 'Alessandro ti ha sfidato a una partita.'}${ruolo === 'f' ? ' Tieni l\'audio acceso per sentire le mosse.' : ''}</p>
+    <div class="azioni"><button class="forte">${ruolo === 'a' ? 'Siediti al tavolo' : 'Gioca'}</button></div></div>`;
   $('button').onclick = entra;
 } else {
   let ultima; try { ultima = localStorage.getItem('fulvio:mia'); } catch { /* memoria non disponibile */ }
-  app.innerHTML = `<div class="porta">${PICCIONE}<h1>Scacco a Fulvio</h1>
-    <p>Scacchi online, uno contro uno. Un piccione commenta ogni mossa di Fulvio ad alta voce.</p>
-    <div class="azioni">${ultima ? '<button class="forte riprendi">Riprendi la partita</button>' : ''}<button class="${ultima ? '' : 'forte '}crea">Crea la partita</button><button class="piatto assaggio">Prova le battute da solo</button></div></div>`;
+  app.innerHTML = `<div class="porta">${PEZZI}<h1>Scacchi</h1>
+    <p>Una partita online, uno contro uno. Crea il tavolo e manda il link a chi vuoi sfidare.</p>
+    <div class="azioni">${ultima ? '<button class="forte riprendi">Riprendi la partita</button>' : ''}<button class="${ultima ? '' : 'forte '}crea">Crea la partita</button><button class="piatto assaggio">Prova contro il computer</button></div></div>`;
   $('.crea').onclick = () => {
     const c = [...crypto.getRandomValues(new Uint8Array(14))].map((x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
     try { localStorage.setItem('fulvio:mia', c); } catch { /* memoria non disponibile */ }

@@ -1,16 +1,13 @@
-# Scacco a Fulvio
+# Scacchi
 
-Scacchi online uno contro uno, con un piccione telecronista che prende in giro Fulvio ad alta voce.
-HTML, CSS e moduli JavaScript: nessuna build, nessun account.
+Scacchi online uno contro uno. HTML, CSS e moduli JavaScript: nessuna build, nessun account.
 
-- `frasi.js`: tutte le battute, i tempi di attesa e la frequenza dei gemiti. Si cambia solo questo per aggiornare le prese in giro.
-- `voce.js`: voce italiana del telefono e gemiti generati al volo.
 - `rete.js`: collegamento tra i due telefoni.
-- `app.js`: partita e schermate. `disegni.js`: pezzi e piccione.
+- `app.js`: partita e schermate. `disegni.js`: grafica.
 
 ## Come si gioca
 
-Alessandro crea la partita e manda il link di invito a Fulvio. `#a=` è il link di Alessandro, `#f=` quello di Fulvio, `#prova` la partita di assaggio contro il computer.
+Chi organizza crea la partita e manda il link di invito. `#prova` è la partita contro il computer.
 
 ## Limiti
 

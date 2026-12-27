@@ -83,3 +83,5 @@ dialog .scelte { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 dialog .scelte .pz { width: 46px; height: 46px; }
 dialog .promo button { padding: 6px; background: var(--chiara); }
 @media (prefers-reduced-motion: reduce) { .parla .piccione, .parla .becco-giu { animation: none; } .parla .becco-giu { transform: none; } }
+
+.insegna { display: flex; margin-left: -14px; } .insegna .pz { width: 120px; height: 120px; } .insegna .pz + .pz { margin-left: -28px; }

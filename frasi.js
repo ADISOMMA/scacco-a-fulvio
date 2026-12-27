@@ -73,7 +73,6 @@ export const FRASI = {
   ],
   // Prova una mossa che non si può fare
   vietata: ['Fulvio, no. Non si può.', 'Fulvio, bella idea. Peccato per le regole.', 'Fulvio, questo gioco ha delle regole, eh!'],
-  inizio: ['Signore e signori, è arrivato Fulvio! Tocca a te, campione.', 'Fulvio è alla scacchiera! Che Dio ce la mandi buona.'],
   vince: ['Scacco matto! Ha vinto Fulvio! Non ci credo! Rifacciamo, che questa non vale!'],
   perde: ['Scacco matto, Fulvio! Però eri vestito bene.', 'Matto! Fulvio, l\'importante è partecipare. Dicono.'],
   siArrende: ['Fulvio si arrende! La mossa migliore di tutta la partita.'],
