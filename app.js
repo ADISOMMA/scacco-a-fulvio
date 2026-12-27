@@ -1,7 +1,7 @@
 import { Chess } from './vendor/chess.js';
-import { FRASI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js';
+import { FRASI, AUDIO, VERSI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js';
 import { pezzo, PICCIONE } from './disegni.js';
-import { sblocca, sbloccaVoce, parla, zitto, gemito, toc } from './voce.js';
+import { sblocca, sbloccaVoce, carica, parla, zitto, verso, toc } from './voce.js';
 
 // Indirizzi: #a=CODICE è il link di Alessandro, #f=CODICE quello di Fulvio, #prova è l'assaggio contro il computer.
 const app = document.getElementById('app');
@@ -76,8 +76,8 @@ function di(testo) {
   const fine = () => box?.classList.remove('parla');
   if (muto) return fine();
   box?.classList.add('parla');
-  spegni = setTimeout(fine, 900 + testo.length * 75);
-  parla(testo, { inizio: () => box?.classList.add('parla'), fine });
+  spegni = setTimeout(fine, 9000);
+  parla(testo, Object.hasOwn(AUDIO, testo) ? AUDIO[testo] : null, { inizio: () => box?.classList.add('parla'), fine });
 }
 const seme = (t) => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Stessa battuta sui due telefoni, senza ripetizioni finché l'elenco non è finito.
@@ -89,13 +89,13 @@ function frase(tipo, giro = S.m.length >> 1) {
 }
 function commentaFine() {
   if (G.isCheckmate()) di(frase(G.turn() === coloreDi('f') ? 'perde' : 'vince'));
-  else if (S.r && S.r !== 'patta') di(S.r === coloreDi('f') ? frase('siArrende') : 'Alessandro si arrende! Fulvio, hai vinto. Non montarti la testa.');
+  else if (S.r && S.r !== 'patta') di(S.r === coloreDi('f') ? frase('siArrende') : frase('vince'));
   else di(frase('patta'));
 }
 function commenta() {
   if (finita()) return commentaFine();
   const u = storia.at(-1), diFulvio = u.color === coloreDi('f');
-  if (diFulvio) di(frase(u.promotion ? 'promozione' : G.inCheck() ? 'scacco' : u.captured ? 'mangia' : /^O-O/.test(u.san) ? 'arrocco' : 'mossa'));
+  if (diFulvio) di(frase(G.inCheck() ? 'scacco' : u.captured ? 'mangia' : 'mossa'));
   else if (u.captured) di(frase('subisce'));
   else if (G.inCheck()) di(frase('sottoScacco'));
 }
@@ -111,7 +111,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { da
 const mosseDa = (casa) => G.moves({ square: casa, verbose: true });
 function prendi(casa) {
   presa = casa;
-  if (ruolo === 'f' && !muto && Math.random() < GEMITI) { const n = Math.floor(Math.random() * 4); gemito(n); rete?.manda({ k: 'gemito', n }); }
+  if (ruolo === 'f' && !muto && Math.random() < GEMITI) { const n = Math.floor(Math.random() * VERSI.length); verso(VERSI[n]); rete?.manda({ k: 'gemito', n }); }
 }
 async function prova_mossa(da, a) {
   const possibili = mosseDa(da).filter((m) => m.to === a);
@@ -282,7 +282,7 @@ function tavolo() {
     ${prova ? '<a class="btn" style="text-align:center" href="./">Torna alla pagina iniziale</a>' : ''}
   </div>`;
   attivaScacchiera($('.scacchiera'));
-  $('.rivincita').onclick = () => { cambia({ n: S.n + 1, m: [], r: null, d: null }); di(`Partita numero ${S.n}! ${NOMI[S.n % 2 ? 'f' : 'a']}, muovi tu.`); };
+  $('.rivincita').onclick = () => { cambia({ n: S.n + 1, m: [], r: null, d: null }); };
   $('.patta').onclick = () => cambia({ ...S, d: mio() });
   $('.accetta').onclick = () => cambia({ ...S, r: 'patta' });
   $('.arrendi').onclick = async () => { if (await conferma('Ti arrendi davvero?', 'Sì, mi arrendo') && !finita()) cambia({ ...S, r: mio() }); };
@@ -310,8 +310,10 @@ async function entra() {
   tavolo();
   disegna();
   // Una frase dentro il tocco: serve anche a sbloccare la voce su iPhone.
-  if (ruolo === 'f') sbloccaVoce();
-  else di('Alessandro, la voce funziona. Adesso tocca a Fulvio.');
+  sbloccaVoce();
+  if (ruolo === 'a') $('.fumetto').textContent = 'Microfono acceso. Aspettiamo Fulvio.';
+  // Prima le frasi più urgenti, poi il resto, senza bloccare il gioco.
+  [...Object.values(AUDIO), ...VERSI].forEach((f) => carica(f).catch(() => {}));
   if (prova) return;
   const { collega } = await import('./rete.js');
   const ping = () => { if (!document.hidden) rete?.manda({ k: 'ciao', r: ruolo }); contorno(); };
@@ -322,7 +324,7 @@ async function entra() {
       if (m.r === altro) { vistoAltro = Date.now(); contorno(); if (m.nuovo) { rete.manda({ k: 'ciao', r: ruolo }); if (S.m.length || S.n > 1) rete.salva(S); } }
       const testo = typeof m.t === 'string' ? m.t.slice(0, 160) : '';
       if (testo && ((m.k === 'di' && ruolo === 'f') || (m.k === 'eco' && ruolo === 'a'))) di(testo);
-      if (m.k === 'gemito' && ruolo === 'a' && !muto) gemito(m.n | 0);
+      if (m.k === 'gemito' && ruolo === 'a' && !muto && VERSI[m.n]) verso(VERSI[m.n]);
     },
   }, window.SERVER_PROVA);
   setInterval(ping, 8000);

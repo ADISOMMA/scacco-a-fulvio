@@ -7,6 +7,8 @@ Scacchi online uno contro uno. HTML, CSS e moduli JavaScript: nessuna build, nes
 
 ## Come si gioca
 
+`audio/` contiene i suoni.
+
 Chi organizza crea la partita e manda il link di invito. `#prova` è la partita contro il computer.
 
 ## Limiti

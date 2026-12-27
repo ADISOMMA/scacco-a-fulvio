@@ -1,4 +1,4 @@
-// Voce italiana del telefono e gemiti di fatica fatti al volo, senza file audio.
+// Suoni: frasi registrate, voce del telefono per i testi scritti al momento, rumore dei pezzi.
 let ctx, voce, corrente;
 const synth = window.speechSynthesis;
 
@@ -11,6 +11,8 @@ if (synth) { scegliVoce(); synth.addEventListener?.('voiceschanged', scegliVoce)
 // I telefoni bloccano l'audio finché non si tocca lo schermo: va chiamata dentro un tocco.
 export function sblocca() {
   const AC = window.AudioContext || window.webkitAudioContext;
+  // Su iPhone fa sentire l'audio anche con la levetta su silenzioso (iOS 17 o successivo)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* non supportato */ }
   if (AC) { ctx ||= new AC(); if (ctx.state !== 'running') ctx.resume(); }
 }
 
@@ -22,51 +24,59 @@ export function sbloccaVoce() {
   synth.speak(u);
 }
 
-export function parla(testo, { inizio, fine }) {
-  if (!synth) return false;
-  synth.cancel();
+// Registrazioni: si scaricano all'ingresso e suonano dallo stesso canale già sbloccato dal tocco.
+const pronte = new Map();
+export function carica(file) {
+  if (!ctx) return Promise.reject(new Error('audio non disponibile'));
+  if (!pronte.has(file)) {
+    const p = fetch(file).then((r) => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); })
+      .then((b) => new Promise((si, no) => ctx.decodeAudioData(b, si, no)));
+    p.catch(() => pronte.delete(file)); // al prossimo uso riprova
+    pronte.set(file, p);
+  }
+  return pronte.get(file);
+}
+
+let turno = 0, sorgente = null, parlando = false;
+export function zitto() {
+  turno++;
+  parlando = false;
+  synth?.cancel();
+  if (sorgente) { sorgente.onended = null; try { sorgente.stop(); } catch { /* già finita */ } sorgente = null; }
+}
+async function suona(file, fine) {
+  const mio = turno, b = await carica(file);
+  if (mio !== turno) return; // nel frattempo è partita un'altra frase
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  s.connect(ctx.destination);
+  s.onended = () => { if (sorgente === s) { sorgente = null; fine(); } };
+  sorgente = s;
+  s.start();
+}
+export function parla(testo, file, { inizio, fine }) {
+  zitto();
+  parlando = true;
+  const mio = turno, basta = () => { if (mio === turno) { parlando = false; fine(); } };
+  if (!file) return leggi(testo, inizio, basta);
+  inizio();
+  suona(file, basta).catch(() => { if (mio === turno) leggi(testo, inizio, basta); });
+}
+function leggi(testo, inizio, fine) {
+  if (!synth) return fine();
   const u = new SpeechSynthesisUtterance(testo);
   u.lang = 'it-IT';
   if (voce) u.voice = voce;
-  u.rate = 1.02;
-  u.pitch = 0.9 + Math.random() * 0.35;
   u.onstart = inizio;
   u.onend = u.onerror = () => { if (corrente === u) fine(); };
   corrente = u; // senza riferimento alcuni browser la interrompono
   synth.speak(u);
-  return true;
 }
-export function zitto() { synth?.cancel(); }
-
-// Un «uuungh» da trasloco: dente di sega filtrato sulle risonanze di una vocale.
-const TIPI = [
-  { f: [105, 150, 85], d: 0.8, v: [420, 950, 2400] },
-  { f: [140, 175, 95], d: 0.65, v: [560, 850, 2500] },
-  { f: [90, 120, 70], d: 1.1, v: [330, 800, 2300] },
-  { f: [160, 120, 110], d: 0.55, v: [650, 1050, 2600] },
-];
-export function gemito(n) {
-  if (!ctx || ctx.state !== 'running') return;
-  const { f, d, v } = TIPI[n % TIPI.length], t = ctx.currentTime + 0.01;
-  const osc = ctx.createOscillator(), trem = ctx.createOscillator(), tg = ctx.createGain(), out = ctx.createGain();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(f[0], t);
-  osc.frequency.linearRampToValueAtTime(f[1], t + d * 0.35);
-  osc.frequency.linearRampToValueAtTime(f[2], t + d);
-  trem.frequency.value = 17; tg.gain.value = 7;
-  trem.connect(tg).connect(osc.frequency);
-  v.forEach((hz, i) => {
-    const b = ctx.createBiquadFilter(), g = ctx.createGain();
-    b.type = 'bandpass'; b.frequency.value = hz; b.Q.value = 7;
-    g.gain.value = [1, 0.6, 0.2][i];
-    osc.connect(b).connect(g).connect(out);
-  });
-  out.gain.setValueAtTime(0.0001, t);
-  out.gain.exponentialRampToValueAtTime(0.9, t + 0.07);
-  out.gain.setValueAtTime(0.9, t + d * 0.55);
-  out.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  out.connect(ctx.destination);
-  osc.start(t); trem.start(t); osc.stop(t + d); trem.stop(t + d);
+// Un verso non interrompe mai una frase.
+export function verso(file) {
+  if (parlando) return;
+  zitto();
+  suona(file, () => {}).catch(() => {});
 }
 
 export function toc() {
