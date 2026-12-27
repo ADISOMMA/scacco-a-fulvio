@@ -1,7 +1,7 @@
-import { Chess } from './vendor/chess.js?v=4';
-import { FRASI, AUDIO, VERSI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js?v=4';
-import { pezzo, PICCIONE } from './disegni.js?v=4';
-import { sblocca, sbloccaVoce, carica, parla, zitto, verso, toc } from './voce.js?v=4';
+import { Chess } from './vendor/chess.js?v=5';
+import { FRASI, AUDIO, VERSI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js?v=5';
+import { pezzo, PICCIONE } from './disegni.js?v=5';
+import { sblocca, sbloccaVoce, carica, parla, zitto, verso, toc } from './voce.js?v=5';
 
 // Indirizzi: #a=CODICE è il link di Alessandro, #f=CODICE quello di Fulvio, #prova è l'assaggio contro il computer.
 const app = document.getElementById('app');
@@ -18,7 +18,7 @@ window.addEventListener('hashchange', () => location.reload());
 // n = numero della partita, m = mosse, r = chi si è arreso ('w'/'b') o 'patta', d = chi ha proposto patta
 let S = { n: 1, m: [], r: null, d: null };
 let G = new Chess(), storia = [];
-let rete = null, inLinea = false, presenteFino = 0, partito = false;
+let rete = null, inLinea = false, vistoAltro = 0, partito = false;
 let presa = null, muto = false, avvisatoMuto = false, daQuando = Date.now(), battute = 0;
 const chiave = 'fulvio:' + (codice || 'prova');
 
@@ -59,11 +59,11 @@ function adotta(s, { muta = false } = {}) {
   return true;
 }
 function cambia(s) { adotta(s); rete?.salva(S); }
-function daRete(s, rispondi) {
+function daRete(s) {
   if (!rigioca(s)) return;
   const c = confronta(s, S);
   if (c > 0) adotta(s);
-  else if (c < 0 && rispondi) rete?.salva(S, false);
+  else if (c < 0) rete?.salva(S);
 }
 
 // ---------- Telecronaca ----------
@@ -100,7 +100,7 @@ function commenta() {
   else if (G.inCheck()) di(frase('sottoScacco'));
 }
 // Le battute casuali o a tempo nascono sul telefono di Fulvio e arrivano anche ad Alessandro.
-function diFulvio(testo) { di(testo); rete?.manda({ k: 'eco', t: testo }, true); }
+function diFulvio(testo) { di(testo); rete?.manda({ k: 'eco', t: testo }); }
 setInterval(() => {
   if (!partito || ruolo !== 'f' || document.hidden || !toccaAMe() || battute >= ATTESE.length) return;
   if ((Date.now() - daQuando) / 1000 >= ATTESE[battute]) diFulvio(FRASI.pensa[battute++ % FRASI.pensa.length]);
@@ -229,7 +229,7 @@ function esito() {
   return 'Patta';
 }
 function contorno() {
-  const presente = prova || Date.now() < presenteFino;
+  const presente = prova || Date.now() - vistoAltro < 25000;
   for (const r of ['a', 'f']) {
     const el = $(`.chi[data-r=${r}]`), presi = storia.filter((m) => m.captured && m.color === coloreDi(r)).map((m) => m.captured).sort((x, y) => 'pnbrq'.indexOf(x) - 'pnbrq'.indexOf(y));
     const su = r === ruolo ? prova || inLinea : presente;
@@ -296,7 +296,7 @@ function tavolo() {
   const inv = $('.invito button'); if (inv) inv.onclick = () => condividi(inv);
   const tele = $('.tele');
   if (tele) {
-    const spara = (t) => { di(t); rete?.manda({ k: 'di', t }, true); };
+    const spara = (t) => { di(t); rete?.manda({ k: 'di', t }); };
     $('form', tele).onsubmit = (e) => { e.preventDefault(); const i = $('input', tele), t = i.value.trim(); if (t) { spara(t); i.value = ''; } };
     $('.pronte', tele).onclick = (e) => { const b = e.target.closest('button'); if (b) spara(b.textContent); };
   }
@@ -315,18 +315,18 @@ async function entra() {
   // Prima le frasi più urgenti, poi il resto, senza bloccare il gioco.
   [...Object.values(AUDIO), ...VERSI].forEach((f) => carica(f).catch(() => {}));
   if (prova) return;
-  const { collega } = await import('./rete.js?v=4');
+  const { collega } = await import('./rete.js?v=5');
   const ping = () => { if (!document.hidden) rete?.manda({ k: 'ciao', r: ruolo }); contorno(); };
   rete = await collega(codice, {
     stato: daRete,
-    rete: (su, appena) => { inLinea = su; contorno(); if (appena) { rete?.manda({ k: 'ciao', r: ruolo, nuovo: 1 }, true); if (S.m.length || S.n > 1) setTimeout(() => rete?.salva(S), 1500); } },
-    diretta: (m, soloNtfy) => {
-      if (m.r === altro) { presenteFino = Date.now() + (soloNtfy ? 600000 : 25000); contorno(); if (m.nuovo) { rete.manda({ k: 'ciao', r: ruolo }, true); if (S.m.length || S.n > 1) rete.salva(S); } }
+    rete: (su, appena) => { inLinea = su; contorno(); if (appena) { rete?.manda({ k: 'ciao', r: ruolo, nuovo: 1 }); if (S.m.length || S.n > 1) setTimeout(() => rete?.salva(S), 1500); } },
+    diretta: (m) => {
+      if (m.r === altro) { vistoAltro = Date.now(); contorno(); if (m.nuovo) { rete.manda({ k: 'ciao', r: ruolo }); if (S.m.length || S.n > 1) rete.salva(S); } }
       const testo = typeof m.t === 'string' ? m.t.slice(0, 160) : '';
       if (testo && ((m.k === 'di' && ruolo === 'f') || (m.k === 'eco' && ruolo === 'a'))) di(testo);
       if (m.k === 'gemito' && ruolo === 'a' && !muto && VERSI[m.n]) verso(VERSI[m.n]);
     },
-  }, window.SERVER_PROVA, window.NTFY_PROVA);
+  }, window.SERVER_PROVA);
   setInterval(ping, 8000);
   document.addEventListener('visibilitychange', ping);
 }
