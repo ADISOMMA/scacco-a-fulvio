@@ -47,7 +47,16 @@ export async function collega(codice, { stato, diretta, rete }, server = SERVER,
   }
   const posta = async (obj) => {
     const body = await chiudi(obj);
-    if (body.length < 4000) await fetch(stanza, { method: 'POST', body }).catch(() => {});
+    if (body.length >= 4000) return; // oltre questo limite ntfy lo trasforma in allegato
+    // Alcune reti rifiutano il POST: in quel caso si passa dall'indirizzo. Un ultimo tentativo dopo qualche secondo.
+    const vie = [
+      () => fetch(stanza, { method: 'POST', body }),
+      () => fetch(`${stanza}/publish?message=${encodeURIComponent(body)}`, { cache: 'no-store' }),
+    ];
+    for (const [via, attesa] of [[0, 0], [1, 0], [1, 5000]]) {
+      if (attesa) await new Promise((ok) => setTimeout(ok, attesa));
+      try { if ((await vie[via]()).ok) return; } catch { /* prova la via successiva */ }
+    }
   };
 
   const clienti = server.map((url) => {

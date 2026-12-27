@@ -1,7 +1,7 @@
-import { Chess } from './vendor/chess.js?v=3';
-import { FRASI, AUDIO, VERSI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js?v=3';
-import { pezzo, PICCIONE } from './disegni.js?v=3';
-import { sblocca, sbloccaVoce, carica, parla, zitto, verso, toc } from './voce.js?v=3';
+import { Chess } from './vendor/chess.js?v=4';
+import { FRASI, AUDIO, VERSI, TELECOMANDO, ATTESE, GEMITI } from './frasi.js?v=4';
+import { pezzo, PICCIONE } from './disegni.js?v=4';
+import { sblocca, sbloccaVoce, carica, parla, zitto, verso, toc } from './voce.js?v=4';
 
 // Indirizzi: #a=CODICE è il link di Alessandro, #f=CODICE quello di Fulvio, #prova è l'assaggio contro il computer.
 const app = document.getElementById('app');
@@ -315,7 +315,7 @@ async function entra() {
   // Prima le frasi più urgenti, poi il resto, senza bloccare il gioco.
   [...Object.values(AUDIO), ...VERSI].forEach((f) => carica(f).catch(() => {}));
   if (prova) return;
-  const { collega } = await import('./rete.js?v=3');
+  const { collega } = await import('./rete.js?v=4');
   const ping = () => { if (!document.hidden) rete?.manda({ k: 'ciao', r: ruolo }); contorno(); };
   rete = await collega(codice, {
     stato: daRete,
