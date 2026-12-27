@@ -13,7 +13,7 @@ Chi organizza crea la partita e manda il link di invito. `#prova` è la partita 
 
 ## Limiti
 
-- Le mosse passano da due server MQTT pubblici e gratuiti (EMQX e HiveMQ), cifrate con il codice contenuto nel link. Non c'è garanzia di servizio; ogni telefono tiene una copia della partita.
+- Le mosse passano da tre servizi pubblici e gratuiti insieme (EMQX, HiveMQ e ntfy.sh), cifrate con il codice contenuto nel link. Non c'è garanzia di servizio; ogni telefono tiene una copia della partita.
 - Chi ha un link gioca da quella parte: non c'è accesso con password.
 
 ## Pubblicazione
@@ -21,3 +21,5 @@ Chi organizza crea la partita e manda il link di invito. `#prova` è la partita 
 GitHub Pages: Settings > Pages > Deploy from a branch, ramo `main`, cartella `/ (root)`.
 
 Librerie incluse in `vendor/`: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause), [MQTT.js](https://github.com/mqttjs/MQTT.js) (MIT), font Lilita One e Figtree (OFL).
+
+Dopo ogni modifica aumenta il numero `?v=` in `index.html` e `app.js`, così i telefoni non tengono la versione vecchia.
